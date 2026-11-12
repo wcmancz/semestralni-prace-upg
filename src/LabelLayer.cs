@@ -55,9 +55,13 @@ public class LabelLayer
 
         foreach (var label in labels)
         {
+            // pozadí
             context.DrawRectangle(Background, Border, label.Box, 4, 4);
+            // propojení mezi bublinou a objektem
             context.DrawLine(Border, label.Anchor, new Point(label.Box.Left, label.Box.Bottom));
+            // text
             context.DrawText(label.Formatted, new Point(label.Box.X + 4, label.Box.Y + 2));
+            // bar
             if (label.Ratio.HasValue)
             {
                 double ratio = Math.Clamp(label.Ratio.Value, 0, 1);
@@ -82,6 +86,7 @@ public class LabelLayer
             bool moved = true;
             int guard = 0;
 
+            // dokud se jeden popisek překrývá s jiným tak se posouvá níž pod ten co tam byl dřív
             while (moved && guard++ < 50)
             {
                 moved = false;
@@ -96,10 +101,10 @@ public class LabelLayer
             }
 
             label.Box = box;
-            placed.Add(box);
+            placed.Add(box); // zabere si pozici
         }
     }
-
+    // pomocné pro ohraničení uvnitř bounds
     private static Rect Clamp(Rect box, Size bounds)
     {
         double x = Math.Max(0, Math.Min(box.X, bounds.Width - box.Width));

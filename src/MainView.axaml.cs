@@ -67,7 +67,7 @@ public partial class MainView: UserControl
         // hodnoty pro následné vykreslení a jejich pozice
         var center = new Point(Bounds.Width / 2, Bounds.Height / 2);
         double scale = Math.Min(Bounds.Width, Bounds.Height) / 2 / simulation.FurthestOrbit;
-        double maxWarehouse = Math.Max(1, simulation.Bodies.Max(body => body.GetWarehouse())*2);
+        double maxWarehouse = Math.Max(1, simulation.Bodies.Max(body => body.GetWarehouse())*2); // nastavení 
         // vykreslení
         objects.DrawBodies(context, simulation.Bodies, simulation.Day, center, scale, maxWarehouse, simulation.SizeFactor);
         objects.DrawShips(context, simulation.Ships, center, scale);
