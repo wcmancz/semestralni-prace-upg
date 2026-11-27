@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Threading;
+using Avalonia.Input;
 
 using DefaultNamespace;
 
@@ -18,6 +19,10 @@ public partial class MainView: UserControl
     private DispatcherTimer? timer;
     private readonly LabelLayer labels = new();
     private readonly SpaceObjects objects;
+
+    public event Action<SpaceBodies>? BodyClicked;
+    private Point lastCenter;
+    private double lastScale;
 
     public MainView()
     {
@@ -45,13 +50,48 @@ public partial class MainView: UserControl
         timer.Start();
     }
 
-    public void Stop() // na druhou část
+     public bool TogglePause()
     {
-        if (timer == null) return;
+        if (simulation == null) return false;
+        simulation.Paused = !simulation.Paused;
+        return simulation.Paused;
+    }
 
-        timer.Stop();
-        timer = null;
-        simulation?.Pause();
+    public void SetSpeed(double factor)
+    {
+        if (simulation != null)
+        {
+            simulation.SpeedFactor = factor;
+        }
+    }
+
+    protected override void OnPointerPressed(PointerPressedEventArgs e)
+    {
+        base.OnPointerPressed(e);
+        if (simulation == null) return;
+
+        var p = e.GetPosition(this);
+        SpaceBodies? hit = null;
+        double best = double.MaxValue;
+
+        foreach (var body in simulation.Bodies)
+        {
+            var (x, y) = body.GetPositionAt(simulation.Day);
+            double dx = p.X - (lastCenter.X + x * lastScale);
+            double dy = p.Y - (lastCenter.Y - y * lastScale);
+            double dist = Math.Sqrt(dx * dx + dy * dy);
+            double radius = Math.Max(2, body.GetSize() * lastScale * simulation.SizeFactor) + 4;
+
+            if(dist <= radius && dist < best)
+            {
+                best = dist;
+                hit = body;
+            }
+        }
+        if(hit!= null)
+        {
+            BodyClicked?.Invoke(hit);
+        }
     }
 
     public override void Render(DrawingContext context)
@@ -67,6 +107,8 @@ public partial class MainView: UserControl
         // hodnoty pro následné vykreslení a jejich pozice
         var center = new Point(Bounds.Width / 2, Bounds.Height / 2);
         double scale = Math.Min(Bounds.Width, Bounds.Height) / 2 / simulation.FurthestOrbit;
+        lastCenter = center;
+        lastScale = scale;
         double maxWarehouse = Math.Max(1, simulation.Bodies.Max(body => body.GetWarehouse())*2); // nastavení 
         // vykreslení
         objects.DrawBodies(context, simulation.Bodies, simulation.Day, center, scale, maxWarehouse, simulation.SizeFactor);

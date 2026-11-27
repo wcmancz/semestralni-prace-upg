@@ -25,6 +25,10 @@ public class TimeSimulation
     private double dayOffset;
     private double lastDay;
     private int lastDayInt;
+
+    private TimeSpan lastReal;
+    public double SpeedFactor { get; set; } = 1;
+    public bool Paused { get; set; }
     
     public TimeSimulation(IEnumerable<SpaceBodies> bodies, IEnumerable<Ship> ships, IEnumerable<Destination> dests)
     {
@@ -37,21 +41,29 @@ public class TimeSimulation
         SizeFactor = Bodies
             .Where(body => body.GetParent() != null && body.GetOrbitRadius() > 0)
             .Min(body => body.GetOrbitRadius() / (body.GetParent()!.GetSize() + body.GetSize())) * 0.7;
+        foreach (var body in Bodies) {
+            body.Record();
+        }
     }
 
-    public void Start() => clock.Restart();
-    // zatím nevyužito
-    public void Pause()
+    public void Start()
     {
-        dayOffset = Day;
-        clock.Reset();
+        clock.Restart();
+        lastReal = TimeSpan.Zero;
     }
+
     // hlavní smyčka
     public void Tick()
     {
         if (!clock.IsRunning) return;
 
-        Day = dayOffset + clock.Elapsed.TotalSeconds;
+        var now = clock.Elapsed;
+        double real = (now - lastReal).TotalSeconds;
+        lastReal = now;
+
+        // simulační dny, když je Paused, tak 0
+        double dt = Paused ? 0 : real * SpeedFactor;
+        Day += dt;
 
         int today = (int)Day;
         while (lastDayInt < today)
@@ -66,10 +78,12 @@ public class TimeSimulation
             {
                 ship.DailyStep(Destinations, rng, lastDayInt);
             }
+            foreach (var body in Bodies)
+            {
+                body.Record();
+            }
         }
         
-        double dt = Math.Max(0, Day - lastDay);
-        lastDay = Day;
         // průběžný update lodí
         foreach (var ship in Ships)
         {

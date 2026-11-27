@@ -6,7 +6,23 @@
         mc:Ignorable="d" d:DesignWidth="800" d:DesignHeight="600"
         x:Class="SpaceTraffic.MainWindow"
         Title="&lt;A25B0245P&gt;  - Semestrální práce KIV/UPG 2026/2027">
-  <Grid>
+<DockPanel Background="Black">
+    <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal"
+                HorizontalAlignment="Center" Spacing="8" Margin="8">
+      <Button x:Name="PauseButton" Content="Pozastavit" Click="OnPause"/>
+      <Button Content="Zpomalit" Click="OnSlower"/>
+      <TextBlock x:Name="SpeedText" Text="1×" Foreground="White"
+                 VerticalAlignment="Center" MinWidth="40" TextAlignment="Center"/>
+      <Button Content="Zrychlit" Click="OnFaster"/>
+    </StackPanel>
+    <Border x:Name="ChartPanel" DockPanel.Dock="Right" Width="400"
+         IsVisible="False" BorderBrush="Gray" BorderThickness="1,0,0,0">
+      <Grid>
+        <local:ChartControl x:Name="Chart"/>
+        <Button Content="✕" HorizontalAlignment="Right" VerticalAlignment="Top"
+                Margin="4" Click="OnCloseChart"/>
+      </Grid>
+    </Border>
     <local:MainView x:Name="View"/>
-  </Grid>
+  </DockPanel>
 </Window>

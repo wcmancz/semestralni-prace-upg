@@ -22,9 +22,8 @@
     </Compile>
   </ItemGroup>
   <ItemGroup>
-	<None Include="..\data\**\*" Link="data\%(RecursiveDir)%(Filename)%(Extension)"
-		  CopyToOutputDirectory="PreserveNewest"
-		  Condition="'$(Configuration)' == 'Debug'">
-	</None>
+	  <None Include="..\data\**\*" Link="data\%(RecursiveDir)%(Filename)%(Extension)"
+			CopyToOutputDirectory="PreserveNewest">
+	  </None>
   </ItemGroup>
 </Project>

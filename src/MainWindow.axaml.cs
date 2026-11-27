@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using Avalonia.Interactivity;
 
 namespace SpaceTraffic
 {
@@ -15,6 +16,8 @@ namespace SpaceTraffic
         private readonly List<Destination> dests = new();
         private readonly List<Ship> ships = new();
 
+        private readonly double[] speeds = { 0.25, 0.5, 1, 2, 5, 10 };
+        private int speedIndex = 2; // 1
         /// <summary>
         /// Initializes new MainWindow without any specified scenario
         /// </summary>
@@ -40,6 +43,11 @@ namespace SpaceTraffic
             LoadScenario(path);
             View.SetData(bodies.Values, ships, dests);
             View.Start();
+            View.BodyClicked += body =>
+            {
+                Chart.SetBody(body);
+                ChartPanel.IsVisible = true;
+            };
         }
 
         private void LoadScenario(string path)
@@ -106,5 +114,40 @@ namespace SpaceTraffic
                     int.Parse(item[3], ci), int.Parse(item[4], ci), Ship.ParseStrategy(item[5]), int.Parse(item[6], ci)));
         }
 
+        private void OnCloseChart(object? sender, RoutedEventArgs e)
+        {
+            ChartPanel.IsVisible = false;
+        }
+
+        private void OnPause (object? sender, RoutedEventArgs e)
+        {
+            bool paused = View.TogglePause();
+            PauseButton.Content = paused ? "Spustit" : "Pozastavit";
+        }
+
+        private void OnSlower(object? sender, RoutedEventArgs e)
+        {
+            if(speedIndex > 0)
+            {
+                speedIndex--;
+            }
+            ApplySpeed();
+        }
+
+        private void OnFaster(object? sender, RoutedEventArgs e)
+        {
+            if (speedIndex < speeds.Length - 1)
+            {
+                speedIndex++;
+            }
+            ApplySpeed();
+        }
+
+        private void ApplySpeed()
+        {
+            View.SetSpeed(speeds[speedIndex]);
+            SpeedText.Text = $"{speeds[speedIndex]}×";
+        }
     }
+
 }

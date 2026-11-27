@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 
 namespace DefaultNamespace;
 
@@ -14,6 +15,8 @@ public class SpaceBodies
     private int Warehouse { get; set; }
     private int Prod_min { get; }
     private int Prod_max { get; }
+
+    private readonly List<int> history = new();
 
     public SpaceBodies(string name, string type, double size, double orbit_radius, double initial_angle, double angular_speed, int warehouse, int prod_min, int prod_max)
     {
@@ -34,6 +37,10 @@ public class SpaceBodies
     public double GetOrbitRadius() => Orbit_radius;
     public SpaceBodies? GetParent() => Parent_ball;
     public int GetWarehouse() => Warehouse;
+
+    public void Record() => history.Add(Warehouse);
+    public IReadOnlyList<int> GetHistory() => history;
+
     public void SetParent(SpaceBodies parent)
     {
         Parent_ball = parent;
