@@ -1,6 +1,7 @@
 ﻿using System.IO;
 using System.Collections.Generic;
 using System;
+using Avalonia.Controls;
 
 namespace DefaultNamespace;
 
@@ -66,6 +67,9 @@ public class Ship
         "MAX_LOADTIME" => LoadingStrategy.MaxLoadtime,
         _ => throw new InvalidDataException($"Neznámá strategie '{text}'")
     };
+
+    // výběr cíle
+
     // získání možností z daného tělesa
     private List<Destination> OptionsFromHere(List<Destination> options)
     {
@@ -89,7 +93,7 @@ public class Ship
         }
         return total;
     }
-    // výběr cílového tělesa 
+    // výběr cílového tělesa podle pravděpodobnosti
     public SpaceBodies? ChooseTarget(List<Destination> all, Random rng)
     {
         var options = OptionsFromHere(all);
@@ -127,72 +131,104 @@ public class Ship
 
     public void DailyStep(List<Destination> destinations, Random rng, double day)
     {
-        // letí: kontroluje jestli bude přistávat nebo počítat směr (za den)
         if (state == State.Flying)
         {
-            var (tx, ty) = target!.GetPositionAt(day);
-            double dx = tx - x;
-            double dy = ty - y;
-            double dist = Math.Sqrt(dx * dx + dy * dy);
-
-            if (dist < Speed) // pokud doletí do dne tak přistane
-            {
-                current = target;
-                target = null;
-                state = State.Loading;
-                loadingPhase = false;
-                loadDays = 0;
-            }
-            else
-            {
-                dirX = dx / dist;
-                dirY = dy / dist;
-            }
+            FlyStep(day);
             return;
         }
 
-        int budget = Transfer_speed; // limit
+        int budget = Transfer_speed; // kolik jednotek se dá dnes přesunout
 
-        if (!loadingPhase) // vyložení nákladu
+        if (!loadingPhase)
         {
-            int unload = Math.Min(budget, cargo);
-            cargo -= unload;
-            current.AddToWarehouse(unload);
-            budget -= unload;
-
-            if (cargo > 0) return;   // ještě nemá vyloženo vše, ale den končí
-            loadingPhase=true;
-            if (budget == 0) return; // vyloženo
+            budget = Unload(budget);
+            if (cargo > 0) return; // ještě není vyloženo
+            loadingPhase = true;
+            if (budget == 0) return; //celý dnešní limit padl na vykládku
         }
-        // náklad
+
+        if (Load(budget)){
+            TakeOff(destinations, rng, day);
+        }
+    }
+
+    // pokud je blíž k tělesu než dolet ua jeden den tak zakotví, jinak upraví směr (ve dni)
+    private void FlyStep(double day)
+    {
+        double dist = AimAtTarget(day);
+        if (dist < Speed)
+        {
+            Dock();
+        }
+    }
+
+    // nastaví směr k aktuální pozici a vrací vzdálenost k němu
+    private double AimAtTarget(double day)
+    {
+        var (tx, ty) = target!.GetPositionAt(day);
+        double dx = tx - x;
+        double dy = ty - y;
+        double dist = Math.Sqrt(dx * dx + dy * dy);
+
+        if (dist > 0)
+        {
+            dirX = dx / dist;
+            dirY = dy / dist;
+        }
+
+        return dist;
+    }
+
+    // přistání u cíle, další den výklad
+    private void Dock()
+    {
+        current = target!;
+        target = null;
+        state = State.Loading;
+        loadingPhase = false;
+        loadDays = 0;
+    }
+
+    // vyloží náklad do skladu, vrací zbytek denního limitu
+    private int Unload(int budget)
+    {
+        int unload = Math.Min(budget, cargo);
+        cargo -= unload;
+        current.AddToWarehouse(unload);
+        return budget - unload;
+    }
+
+    // naloží ze skladu a vrací true pokud má loď odletět
+    private bool Load(int budget)
+    {
         int wanted = Math.Min(budget, Capacity - cargo);
         int taken = current.TakeFromWarehouse(wanted);
         cargo += taken;
         loadDays++;
 
+        return ShouldDepart(taken, wanted);
+    }
+
+    // rozhodnutí o konci nakládky podle strategie
+    private bool ShouldDepart(int taken, int wanted)
+    {
         bool full = cargo == Capacity;
 
-        bool finished = Strategy switch
+        return Strategy switch
         {
-            LoadingStrategy.Full => full,                                       // pokud je loď plná
-            LoadingStrategy.Immediate => full || taken < wanted,                // pokud je plná nebo těleso už nemá kolik potřebuje 
+            LoadingStrategy.Full => full,   // pokud je plná
+            LoadingStrategy.Immediate => full || taken < wanted, // plná nebo těleso už nemá kolik potřebuje
             LoadingStrategy.MaxLoadtime => full || loadDays > Max_loadtime,
             _ => false
         };
+    }
 
-        if (finished)
-        {
-            target = ChooseTarget(destinations, rng); // losování cíle a odlet
-            if (target != null)
-            {
-                var (tx, ty) = target.GetPositionAt(day);
-                double dx = tx - x;
-                double dy = ty - y;
-                double dist = Math.Sqrt(dx * dx + dy * dy);
-                dirX = dx / dist;
-                dirY = dy / dist;
-                state = State.Flying;
-            }
-        }
+    private void TakeOff(List<Destination> destinations, Random rng, double day)
+    {
+        target = ChooseTarget(destinations, rng);
+        if (target == null) return;
+
+        AimAtTarget(day);
+        state = State.Flying;
     }
 }

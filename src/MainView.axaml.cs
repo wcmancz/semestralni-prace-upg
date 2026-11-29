@@ -23,6 +23,7 @@ public partial class MainView: UserControl
     public event Action<SpaceBodies>? BodyClicked;
     private Point lastCenter;
     private double lastScale;
+    private bool showHeat;
 
     public MainView()
     {
@@ -63,6 +64,12 @@ public partial class MainView: UserControl
         {
             simulation.SpeedFactor = factor;
         }
+    }
+
+    public void ToggleHeatMap()
+    {
+        showHeat = !showHeat;
+        InvalidateVisual();
     }
 
     protected override void OnPointerPressed(PointerPressedEventArgs e)
@@ -110,6 +117,12 @@ public partial class MainView: UserControl
         lastCenter = center;
         lastScale = scale;
         double maxWarehouse = Math.Max(1, simulation.Bodies.Max(body => body.GetWarehouse())*2); // nastavení 
+
+        if (showHeat)
+        {
+            objects.DrawHeatMap(context, simulation.Heat, center, scale);
+        }
+
         // vykreslení
         objects.DrawBodies(context, simulation.Bodies, simulation.Day, center, scale, maxWarehouse, simulation.SizeFactor);
         objects.DrawShips(context, simulation.Ships, center, scale);

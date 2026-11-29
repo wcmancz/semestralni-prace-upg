@@ -16,6 +16,7 @@ public class TimeSimulation
     public double Day { get; private set; }
     public double FurthestOrbit { get; }
     public double SizeFactor { get; }
+    public HeatMap Heat { get; }
 
     public static readonly DateTime StartDate = new(2026, 9, 21);
     public DateTime CurrentDate => StartDate.AddDays(Day);
@@ -37,6 +38,7 @@ public class TimeSimulation
         Destinations = dests.ToList();
         // nejvzdálenější planeta pro vykreslení do okna
         FurthestOrbit = Bodies.Max(b => b.GetMaxDistance()) + 0.5;
+        Heat = new HeatMap(FurthestOrbit, 40);
         // velikost
         SizeFactor = Bodies
             .Where(body => body.GetParent() != null && body.GetOrbitRadius() > 0)
@@ -88,6 +90,11 @@ public class TimeSimulation
         foreach (var ship in Ships)
         {
             ship.Update(Day, dt);
+        }
+
+        foreach (var ship in Ships)
+        {
+            Heat.Track(ship);
         }
     }
 }

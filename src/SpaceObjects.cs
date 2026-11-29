@@ -1,5 +1,6 @@
 using Avalonia;
 using Avalonia.Media;
+using Avalonia.Metadata;
 using DefaultNamespace;
 using System;
 using System.Collections.Generic;
@@ -133,6 +134,56 @@ public class SpaceObjects
             ctx.EndFigure(false);
         }
         context.DrawGeometry(null, arrow_pen, geometry);
+    }
+
+    public void DrawHeatMap(DrawingContext context, HeatMap heat, Point center, double scale)
+    {
+        if (heat.Max > 0)
+        {
+            double size = heat.Cell * scale;
+            for (int cx = 0; cx < heat.Size; cx++)
+            {
+                for (int cy = 0; cy < heat.Size; cy++)
+                {
+                    int count = heat.GetCount(cx, cy);
+                    if (count == 0) continue;
+
+                    double worldX = -heat.Extent + cx * heat.Cell;
+                    double worldY = -heat.Extent + cy * heat.Cell;
+
+                    var rect = new Rect(center.X + worldX * scale, center.Y - (worldY + heat.Cell) * scale, size + 1, size + 1);
+                    context.FillRectangle(new SolidColorBrush(HeatColor((double)count / heat.Max)), rect);
+                }
+            }
+        }
+
+        for (int i = 0; i < 100; i++)
+        {
+            context.FillRectangle(new SolidColorBrush(HeatColor(i / 99.0)), new Rect(10 + i, 38, 1, 10));
+        }
+
+        var label = new FormattedText($"průchody lodí: 0 - {heat.Max}",
+            CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
+            new Typeface("Inter"),
+            12, Brushes.White);
+        context.DrawText(label, new Point(10, 52));
+    }
+
+    private static Color HeatColor(double t)
+    {
+        double h = (1 - t) * 4;
+        int i = (int)Math.Floor(h);
+        byte up = (byte)(255 * (h - 1));
+        byte down = (byte)(255 * (1 - (h - i)));
+
+        return i switch
+        {
+            0 => Color.FromArgb(150, 255, up, 0),
+            1 => Color.FromArgb(150, down, 255, 0),
+            2 => Color.FromArgb(150, 0, 255, up),
+            3 => Color.FromArgb(150, 0, down, 255),
+            _ => Color.FromArgb(150, 0, 0, 255)
+        };
     }
 
     public void DrawDate(DrawingContext context, DateTime date)
