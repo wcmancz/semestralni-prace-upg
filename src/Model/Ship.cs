@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System;
 using Avalonia.Controls;
 
-namespace DefaultNamespace;
+namespace SpaceTraffic;
 
 public enum LoadingStrategy
 {

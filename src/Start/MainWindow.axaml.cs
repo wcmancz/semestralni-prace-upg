@@ -1,6 +1,5 @@
 using Avalonia.Controls;
 using Avalonia.Metadata;
-using DefaultNamespace;
 using System;
 using System.Collections.Generic;
 using System.Globalization;

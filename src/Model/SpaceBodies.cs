@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 
-namespace DefaultNamespace;
+namespace SpaceTraffic;
 
 public class SpaceBodies
 {

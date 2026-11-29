@@ -4,8 +4,6 @@ using Avalonia.Media;
 using Avalonia.Threading;
 using Avalonia.Input;
 
-using DefaultNamespace;
-
 using System;
 using System.Collections.Generic;
 using System.Linq;

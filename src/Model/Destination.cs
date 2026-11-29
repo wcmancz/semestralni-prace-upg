@@ -1,4 +1,4 @@
-﻿namespace DefaultNamespace;
+﻿namespace SpaceTraffic;
 
 public class Destination
 {

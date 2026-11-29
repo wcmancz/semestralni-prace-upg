@@ -2,7 +2,6 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Media;
 using Avalonia.Threading;
-using DefaultNamespace;
 using System;
 using System.Globalization;
 using System.Linq;
