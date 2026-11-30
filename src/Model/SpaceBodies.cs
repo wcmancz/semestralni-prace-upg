@@ -15,6 +15,7 @@ public class SpaceBodies
     private int Warehouse { get; set; }
     private int Prod_min { get; }
     private int Prod_max { get; }
+    private int Capacity { get; }
 
     private readonly List<int> history = new();
 
@@ -29,6 +30,7 @@ public class SpaceBodies
         Warehouse = warehouse;
         Prod_min = prod_min;
         Prod_max = prod_max;
+        Capacity = Math.Max(1, warehouse) * 3;
     }
     // gettery setter
     public string GetName() => Name;
@@ -37,6 +39,7 @@ public class SpaceBodies
     public double GetOrbitRadius() => Orbit_radius;
     public SpaceBodies? GetParent() => Parent_ball;
     public int GetWarehouse() => Warehouse;
+    public int GetCapacity() => Capacity;
 
     public void Record() => history.Add(Warehouse);
     public IReadOnlyList<int> GetHistory() => history;
@@ -68,7 +71,10 @@ public class SpaceBodies
     // random jednotky
     public void Produce(Random rng)
     {
-        Warehouse += rng.Next(Prod_min, Prod_max + 1);
+        if (Warehouse >= Capacity) return;
+
+        int produced = rng.Next(Prod_min, Prod_max + 1);
+        Warehouse = Math.Min(Capacity, Warehouse + produced);
     }
 
     public void AddToWarehouse(int amount)

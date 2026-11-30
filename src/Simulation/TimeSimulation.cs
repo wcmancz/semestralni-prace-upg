@@ -22,8 +22,6 @@ public class TimeSimulation
 
     private readonly Stopwatch clock = new();
     private readonly Random rng = new();
-    private double dayOffset;
-    private double lastDay;
     private int lastDayInt;
 
     private TimeSpan lastReal;

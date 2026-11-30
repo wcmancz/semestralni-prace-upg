@@ -10,12 +10,18 @@ namespace SpaceTraffic;
 public class SpaceObjects
 {
     private readonly LabelLayer labels;
-    private static readonly Pen orbit_pen = new(Brushes.Gray, 1);
-    private static readonly Pen arrow_pen = new(Brushes.White, 1.5)
+    // k vykreslení 
+    private static readonly Pen orbit_pen = new(Brushes.Gray, 1); // orbit
+    private static readonly Pen arrow_pen = new(Brushes.White, 1.5) // šipka ukazující zda loď nakládá nebo vykládá
     {
         LineJoin = PenLineJoin.Miter,
         LineCap = PenLineCap.Round,
     };
+    private static readonly Pen traveled_pen = new(Brushes.LimeGreen, 2); // trať, kterou loď uplula
+    private static readonly Pen planned_pen = new(Brushes.Gold, 1.5, DashStyle.Dash); // plánovaná trať
+    private static readonly Pen selected_pen = new(Brushes.Gold, 1.5);
+    private static readonly Pen legend_pen = new(Brushes.White, 1);
+
 
     public SpaceObjects(LabelLayer labels)
     {
@@ -28,7 +34,6 @@ public class SpaceObjects
         double day, 
         Point center, 
         double scale, 
-        double maxWarehouse,
         double sizeFactor)
     {
         foreach (var obj in objs)
@@ -68,14 +73,15 @@ public class SpaceObjects
             context.DrawEllipse(planet_brush, null, position, planet_radius, planet_radius);
             if (obj.GetBallType() != "star")
             {   // vykreslení pouze těles co nejsou hvězda zatím
-                labels.Add($"{obj.GetName()}\nsklad: {obj.GetWarehouse()}",
+                labels.Add($"{obj.GetName()}\nsklad: {obj.GetWarehouse()} / {obj.GetCapacity()}",
                    new Point(position.X + planet_radius, position.Y - planet_radius),
-                   obj.GetWarehouse() / maxWarehouse, Brushes.DeepSkyBlue);
+                   Math.Min(1.0, (double)obj.GetWarehouse() / obj.GetCapacity()), Brushes.DeepSkyBlue);
             }
 
         }
     }
-    public void DrawShips(DrawingContext context, IEnumerable<Ship> ships, Point center, double scale)
+    public void DrawShips(DrawingContext context, IEnumerable<Ship> ships, Point center, double scale,
+                      Ship? selected, double day, DateTime now)
     {
         foreach (var ship in ships)
         {
@@ -83,6 +89,12 @@ public class SpaceObjects
             var (x, y) = ship.GetPosition();
             var position = new Point(center.X + x * scale, center.Y - y * scale);
             context.DrawRectangle(Brushes.White, null, new Rect(position.X - 3, position.Y - 3, 6, 6));
+
+            // zvýraznění vybrané lodi
+            if (ship == selected)
+            {
+                context.DrawEllipse(null, selected_pen, position, 10, 10);
+            }
 
             var top = new Point(position.X - 12, position.Y -9);
             var bottom = new Point(position.X - 12, position.Y +9);
@@ -101,11 +113,49 @@ public class SpaceObjects
                 ? $"letí k: {ship.GetTargetName()}"
                 : $"na: {ship.GetCurrentName()}";
 
+            // ETA jen u vybrané letící lodi
+            string eta = "";
+            if (ship == selected && ship.GetEtaDays(day) is double days)
+            {
+                eta = $"\nETA: {now.AddDays(days):d. M. yyyy} (za {days:0.0} dne)";
+            }
             // přidání do labels
-            labels.Add($"{ship.GetName()}\nnáklad: {ship.GetCargo()}/{ship.GetCapacity()}\n{status}",
+                labels.Add($"{ship.GetName()}\nnáklad: {ship.GetCargo()}/{ship.GetCapacity()}\n{status}{eta}",
                        new Point(position.X + 3, position.Y - 3),
                        (double)ship.GetCargo() / ship.GetCapacity(), Brushes.LimeGreen);
         }
+    }
+
+    public void DrawTrajectory(DrawingContext context, Ship ship, double day, Point center, double scale)
+    {
+        var trail = ship.GetTrail();
+        if (!ship.IsFlying() || trail.Count == 0) return;
+
+        Point ToScreen(double wx, double wy) => new(center.X + wx * scale, center.Y - wy * scale);
+
+        var (cx, cy) = ship.GetPosition();
+        var current = ToScreen(cx, cy);
+
+        var geometry = new StreamGeometry();
+        using (var ctx = geometry.Open())
+        {
+            ctx.BeginFigure(ToScreen(trail[0].X, trail[0].Y), false);
+            for (int i = 1; i < trail.Count; i++)
+            {
+                ctx.LineTo(ToScreen(trail[i].X, trail[i].Y));
+            }
+            ctx.LineTo(current);
+            ctx.EndFigure(false);
+        }
+        context.DrawGeometry(null, traveled_pen, geometry);
+
+        var targetPos = ship.GetTargetPosition(day);
+        if(targetPos != null)
+        {
+            context.DrawLine(planned_pen, current, ToScreen(targetPos.Value.X, targetPos.Value.Y));
+        }
+        context.DrawEllipse(null, traveled_pen, ToScreen(trail[0].X, trail[0].Y), 4, 4);
+
     }
 
     public void DrawArrow(DrawingContext context, Point A, Point B, double tip_length)
@@ -151,28 +201,55 @@ public class SpaceObjects
                     double worldY = -heat.Extent + cy * heat.Cell;
 
                     var rect = new Rect(center.X + worldX * scale, center.Y - (worldY + heat.Cell) * scale, size + 1, size + 1);
-                    context.FillRectangle(new SolidColorBrush(HeatColor((double)count / heat.Max)), rect);
+
+                    double t = heat.Max > 1 ? (double)(count - 1) / (heat.Max - 1) : 1;
+                    context.FillRectangle(new SolidColorBrush(HeatColor(t)), rect);
                 }
             }
         }
-
-        for (int i = 0; i < 100; i++)
-        {
-            context.FillRectangle(new SolidColorBrush(HeatColor(i / 99.0)), new Rect(10 + i, 38, 1, 10));
-        }
-
-        var label = new FormattedText($"průchody lodí: 0 - {heat.Max}",
-            CultureInfo.InvariantCulture, FlowDirection.LeftToRight,
-            new Typeface("Inter"),
-            12, Brushes.White);
-        context.DrawText(label, new Point(10, 52));
     }
 
-    private static Color HeatColor(double t)
+    private static FormattedText MakeText(string text, double size)
+    {
+        return new FormattedText(
+            text,
+            CultureInfo.InvariantCulture,
+            FlowDirection.LeftToRight,
+            new Typeface("Inter"),
+            size,
+            Brushes.White);
+    }
+
+    public void DrawHeatLegend(DrawingContext context, HeatMap heat)
+    {
+        const double x0 = 10;
+        const double y0 = 40;
+        const int width = 160;
+        const double barY = y0 + 36;
+
+        context.DrawText(MakeText("Mapa průletů lodí", 13), new Point(x0, y0));
+        context.DrawText(MakeText("počet průletů buňkou (bez barvy = žádný průlet) [od 21. 9. 2026]", 11), new Point(x0, y0 + 16));
+
+        for (int i = 0; i< width; i++)
+        {
+            context.FillRectangle(new SolidColorBrush(HeatColor(i / (width - 1.0))), new Rect(x0 + i, barY, 1, 12));
+        }
+        context.DrawRectangle(null, legend_pen, new Rect(x0, barY, width, 12));
+
+        int top = Math.Max(1, heat.Max);
+        var min = MakeText("1", 11);
+        var mid = MakeText(((1 + top) / 2.0).ToString("0.#"), 11);
+        var max = MakeText(top.ToString(), 11);
+        context.DrawText(min, new Point(x0, barY + 14));
+        context.DrawText(mid, new Point(x0 + width / 2.0 - mid.Width / 2, barY + 14));
+        context.DrawText(max, new Point(x0 + width - max.Width, barY + 14));
+    }
+
+private static Color HeatColor(double t)
     {
         double h = (1 - t) * 4;
         int i = (int)Math.Floor(h);
-        byte up = (byte)(255 * (h - 1));
+        byte up = (byte)(255 * (h - i));
         byte down = (byte)(255 * (1 - (h - i)));
 
         return i switch

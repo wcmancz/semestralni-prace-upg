@@ -17,6 +17,7 @@ public partial class MainView: UserControl
     private DispatcherTimer? timer;
     private readonly LabelLayer labels = new();
     private readonly SpaceObjects objects;
+    private Ship? selectedShip;
 
     public event Action<SpaceBodies>? BodyClicked;
     private Point lastCenter;
@@ -76,6 +77,31 @@ public partial class MainView: UserControl
         if (simulation == null) return;
 
         var p = e.GetPosition(this);
+
+        // 1) klik na loď (klikací oblast 8 px) → výběr / zrušení výběru
+        Ship? hitShip = null;
+        double bestShip = 8;
+        foreach (var ship in simulation.Ships)
+        {
+            var (sx, sy) = ship.GetPosition();
+            double dx = p.X - (lastCenter.X + sx * lastScale);
+            double dy = p.Y - (lastCenter.Y - sy * lastScale);
+            double dist = Math.Sqrt(dx * dx + dy * dy);
+
+            if (dist <= bestShip)
+            {
+                bestShip = dist;
+                hitShip = ship;
+            }
+        }
+        if (hitShip != null)
+        {
+            selectedShip = hitShip == selectedShip ? null : hitShip;
+            InvalidateVisual();
+            return;
+        }
+
+        // 2) klik na těleso → graf skladu
         SpaceBodies? hit = null;
         double best = double.MaxValue;
 
@@ -87,15 +113,21 @@ public partial class MainView: UserControl
             double dist = Math.Sqrt(dx * dx + dy * dy);
             double radius = Math.Max(2, body.GetSize() * lastScale * simulation.SizeFactor) + 4;
 
-            if(dist <= radius && dist < best)
+            if (dist <= radius && dist < best)
             {
                 best = dist;
                 hit = body;
             }
         }
-        if(hit!= null)
+
+        if (hit != null)
         {
             BodyClicked?.Invoke(hit);
+        }
+        else
+        {
+            selectedShip = null;    // klik do prázdna zruší výběr
+            InvalidateVisual();
         }
     }
 
@@ -122,9 +154,17 @@ public partial class MainView: UserControl
         }
 
         // vykreslení
-        objects.DrawBodies(context, simulation.Bodies, simulation.Day, center, scale, maxWarehouse, simulation.SizeFactor);
-        objects.DrawShips(context, simulation.Ships, center, scale);
+        objects.DrawBodies(context, simulation.Bodies, simulation.Day, center, scale, simulation.SizeFactor);
+        if(selectedShip != null)
+        {
+            objects.DrawTrajectory(context, selectedShip, simulation.Day, center, scale);
+        }
+        objects.DrawShips(context, simulation.Ships, center, scale, selectedShip, simulation.Day, simulation.CurrentDate);
         labels.Draw(context, Bounds.Size);
+        if (showHeat)
+        {
+            objects.DrawHeatLegend(context, simulation.Heat);
+        }
         objects.DrawDate(context, simulation.CurrentDate);
     }
 

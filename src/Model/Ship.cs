@@ -38,6 +38,8 @@ public class Ship
 
     private double dirX, dirY;
 
+    private readonly List<(double X, double Y)> trail = new();
+
     public Ship(string name, double speed, SpaceBodies start, int capacity, int transferSpeed, LoadingStrategy strategy, int maxLoadtime)
     {
         Name = name;
@@ -117,6 +119,20 @@ public class Ship
     // getter x,y 
     public (double X, double Y) GetPosition() => (x, y);
 
+    public IReadOnlyList<(double X, double Y)> GetTrail() => trail;
+
+    public (double X, double Y)? GetTargetPosition(double day) => target?.GetPositionAt(day);
+
+    public double? GetEtaDays(double day)
+    {
+        if (state != State.Flying || target == null) return null;
+
+        var (tx, ty) = target.GetPositionAt(day);
+        double dx = tx - x;
+        double dy = ty - y;
+        return Math.Sqrt(dx * dx + dy * dy) / Speed;
+    }
+
     public void Update(double day, double dt)
     {
         if (state == State.Loading)
@@ -159,6 +175,10 @@ public class Ship
         if (dist < Speed)
         {
             Dock();
+        }
+        else
+        {
+            trail.Add((x, y));
         }
     }
 
@@ -230,5 +250,7 @@ public class Ship
 
         AimAtTarget(day);
         state = State.Flying;
+        trail.Clear();
+        trail.Add((x, y));
     }
 }
